@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subida de pistas</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: #f4f4f9;
+    color: #333;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+
+  h1 {
+    color: #2a2a72;
+    margin-bottom: 25px;
+  }
+
+  form {
+    background-color: #fff;
+    padding: 25px 20px;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 450px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  input[type="text"], input[type="file"] {
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    font-size: 16px;
+    width: 100%;
+  }
+
+  button {
+    padding: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    border: none;
+    border-radius: 6px;
+    background-color: #2a2a72;
+    color: #fff;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  button:hover {
+    background-color: #4444aa;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  #spinner {
+    display: none;
+    font-size: 28px;
+    margin: 10px 0;
+    animation: girar 1s linear infinite;
+    color: #2a2a72;
+  }
+
+  @keyframes girar {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  #resultado {
+    background-color: #fff;
+    padding: 15px 20px;
+    border-radius: 10px;
+    max-width: 450px;
+    width: 100%;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    margin-top: 20px;
+    text-align: center;
+    word-wrap: break-word;
+  }
+
+  #resultado.success {
+    border-left: 5px solid #2a2a72;
+    color: #2a2a72;
+  }
+
+  #resultado.error {
+    border-left: 5px solid #aa2a2a;
+    color: #aa2a2a;
+  }
+
+  #tablaRegistros {
+    margin-top: 20px;
+    width: 100%;
+    max-width: 800px;
+    border-collapse: collapse;
+    display: none;
+  }
+
+  #tablaRegistros th, #tablaRegistros td {
+    border: 1px solid #ccc;
+    padding: 8px 12px;
+    text-align: left;
+  }
+
+  #tablaRegistros th {
+    background-color: #2a2a72;
+    color: #fff;
+  }
+
+  #verRegistros {
+    margin-top: 20px;
+    padding: 10px 15px;
+    font-size: 15px;
+    border-radius: 6px;
+    background-color: #0077aa;
+  }
+
+  #verRegistros:hover {
+    background-color: #005577;
+  }
+
+  audio {
+    width: 300px; /* barra más larga */
+  }
+
+  .btnEliminar {
+    background-color: #aa2a2a;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+
+  .btnEliminar:hover {
+    background-color: #880000;
+  }
+</style>
+</head>
+<body>
+
+<h1>Subir pista de alumno</h1>
+
+<form id="formSubir" enctype="multipart/form-data">
+  <input type="text" name="alumno" placeholder="Nombre del alumno" required>
+  <input type="file" name="archivo" accept=".mp3,.wav" required>
+  <button type="submit">Subir archivo</button>
+</form>
+
+<div id="spinner">🔄</div>
+<div id="resultado"></div>
+
+<button id="verRegistros">Ver registros</button>
+
+<table id="tablaRegistros">
+  <thead>
+    <tr>
+      <th>Alumno</th>
+      <th>Fecha</th>
+      <th>Archivo</th>
+      <th>Escuchar</th>
+      <th>Eliminar</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<script>
+const form = document.getElementById("formSubir");
+const spinner = document.getElementById("spinner");
+const resultado = document.getElementById("resultado");
+const boton = form.querySelector("button");
+const btnVer = document.getElementById("verRegistros");
+const tabla = document.getElementById("tablaRegistros");
+const tbody = tabla.querySelector("tbody");
+let registrosVisibles = false;
+
+// Subida de archivos
+form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    spinner.style.display = "block";
+    resultado.innerHTML = "";
+    boton.disabled = true;
+
+    const formData = new FormData(form);
+
+    try {
+        const res = await fetch("/subir", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await res.json();
+
+        if(res.ok) {
+            resultado.className = "success";
+            resultado.innerHTML = `✅ ${data.mensaje}<br>Archivo: ${data.archivo}`;
+            if(registrosVisibles) cargarTabla(); // Actualiza tabla si está visible
+        } else {
+            resultado.className = "error";
+            resultado.innerHTML = `❌ ${data.mensaje || data.error}<br>Archivo: ${formData.get("archivo").name}`;
+        }
+
+    } catch(err) {
+        resultado.className = "error";
+        resultado.innerHTML = `❌ Error de conexión`;
+    } finally {
+        spinner.style.display = "none";
+        boton.disabled = false;
+    }
+});
+
+// Función para cargar la tabla de registros
+async function cargarTabla() {
+    try {
+        const res = await fetch("/registros");
+        const data = await res.json();
+
+        tbody.innerHTML = ""; // limpiar tabla
+
+        data.forEach(item => {
+            const tr = document.createElement("tr");
+
+            const tdAlumno = document.createElement("td");
+            tdAlumno.textContent = item.alumno;
+            tr.appendChild(tdAlumno);
+
+            const tdFecha = document.createElement("td");
+            tdFecha.textContent = new Date(item.fecha).toLocaleString();
+            tr.appendChild(tdFecha);
+
+            const tdArchivo = document.createElement("td");
+            tdArchivo.textContent = item.archivo_guardado;
+            tr.appendChild(tdArchivo);
+
+            const tdPlay = document.createElement("td");
+            const audio = document.createElement("audio");
+            audio.src = `/uploads/${item.archivo_guardado}`;
+            audio.controls = true;
+            audio.style.width = "250px"; // Barra más larga
+            tdPlay.appendChild(audio);
+            tr.appendChild(tdPlay);
+
+            const tdEliminar = document.createElement("td");
+            const btnEliminar = document.createElement("button");
+            btnEliminar.textContent = "Eliminar";
+            btnEliminar.style.backgroundColor = "#aa2a2a";
+            btnEliminar.style.color = "#fff";
+            btnEliminar.style.border = "none";
+            btnEliminar.style.padding = "5px 10px";
+            btnEliminar.style.borderRadius = "4px";
+            btnEliminar.style.cursor = "pointer";
+
+            btnEliminar.addEventListener("click", async () => {
+                if(confirm(`¿Eliminar ${item.archivo_guardado}?`)) {
+                    try {
+                        const res = await fetch(`/eliminar/${item.archivo_guardado}`, { method: "DELETE" });
+                        const data = await res.json();
+                        if(res.ok) {
+                            tr.remove(); // Borra la fila directamente
+                        } else {
+                            alert(data.error || "Error al eliminar");
+                        }
+                    } catch(err) {
+                        alert("Error de conexión al eliminar");
+                    }
+                }
+            });
+
+            tdEliminar.appendChild(btnEliminar);
+            tr.appendChild(tdEliminar);
+
+            tbody.appendChild(tr);
+        });
+
+        tabla.style.display = "table";
+        registrosVisibles = true;
+
+    } catch(err) {
+        alert("Error al cargar registros");
+    }
+}
+
+// Botón para mostrar/ocultar registros
+btnVer.addEventListener("click", () => {
+    if(tabla.style.display === "none" || !registrosVisibles) {
+        cargarTabla();
+    } else {
+        tabla.style.display = "none";
+        registrosVisibles = false;
+    }
+});
+</script>
+
+
+</body>
+</html>
