@@ -3,7 +3,7 @@ const multer = require("multer");
 const fs = require("fs");
 const path = require("path");
 const app = express();
-const PORT = 3000;
+
 
 // Carpeta de uploads
 const uploadFolder = path.join(__dirname, "uploads");
@@ -92,4 +92,7 @@ app.delete("/eliminar/:archivo", (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`Servidor iniciado en http://localhost:${PORT}`));
+const PORT = process.env.PORT || 3000; // Render asigna el puerto con process.env.PORT
+app.listen(PORT, () => {
+    console.log(`Servidor iniciado en http://localhost:${PORT}`);
+});
